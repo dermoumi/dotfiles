@@ -55,3 +55,18 @@ window-rule {
   open-fullscreen false
   default-column-width { proportion 1.0; }
 }
+
+// BongoCat overlay in the bottom right of the upper monitor
+window-rule {
+  match app-id="^BongoCat\\.x86_64$"
+
+  open-floating true
+  open-on-output "LG Electronics LG ULTRAWIDE 0x000256D7"
+  default-floating-position x=0 y=0 relative-to="bottom-right"
+  draw-border-with-background false
+  geometry-corner-radius 0
+  clip-to-geometry false
+  border { off; }
+  focus-ring { off; }
+  shadow { off; }
+}
