@@ -62,11 +62,13 @@ window-rule {
 
   open-floating true
   open-on-output "LG Electronics LG ULTRAWIDE 0x000256D7"
-  default-floating-position x=0 y=0 relative-to="bottom-right"
+  default-floating-position x=2302 y=953 relative-to="top-left"
+  default-column-width { fixed 186; }
+  default-window-height { fixed 106; }
   draw-border-with-background false
   geometry-corner-radius 0
   clip-to-geometry false
-  border { off; }
+  border { on; inactive-color "#00000000"; }
   focus-ring { off; }
   shadow { off; }
 }
