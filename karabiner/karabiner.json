@@ -8,6 +8,39 @@
             "complex_modifications": {
                 "rules": [
                     {
+                        "description": "Steam games: mouse back/forward to F13/F14",
+                        "manipulators": [
+                            {
+                                "conditions": [
+                                    {
+                                        "file_paths": ["/steamapps/common/"],
+                                        "type": "frontmost_application_if"
+                                    }
+                                ],
+                                "from": {
+                                    "pointing_button": "button4",
+                                    "modifiers": { "optional": ["any"] }
+                                },
+                                "to": [{ "key_code": "f13" }],
+                                "type": "basic"
+                            },
+                            {
+                                "conditions": [
+                                    {
+                                        "file_paths": ["/steamapps/common/"],
+                                        "type": "frontmost_application_if"
+                                    }
+                                ],
+                                "from": {
+                                    "pointing_button": "button5",
+                                    "modifiers": { "optional": ["any"] }
+                                },
+                                "to": [{ "key_code": "f14" }],
+                                "type": "basic"
+                            }
+                        ]
+                    },
+                    {
                         "description": "Keychron Q11: Linux cut/copy/paste back to Cmd",
                         "manipulators": [
                             {
