@@ -12,22 +12,38 @@ fi
 
 # gpg has no SSH_AUTH_SOCK equivalent: land the forwarded socket at the remote's
 # extra-socket path (where socket-mounting tools look) and relink main to it.
-# Skip when the remote's own agent holds secret keys; a symlinked socket is ours.
+# Remotes holding their own private keys keep their agent, undoing any old relink.
+# A per-connection path dodges stale sockets sshd leaves behind.
 gpg_fwd=()
 gpg_relink=
 gpg_import=
 local_gpg=$(gpgconf --list-dirs agent-extra-socket 2>/dev/null)
 if [[ -S $local_gpg ]]; then
-    remote_gpg="/tmp/S.gpg-agent-fwd.$(id -u)"
+    remote_gpg="/tmp/S.gpg-agent-fwd.$(id -u).$$$RANDOM"
     gpg_fwd=(-R "$remote_gpg:$local_gpg")
+    gpg_relink=$(sed 's/[\\$`"]/\\&/g' <<'EOF'
+h=`gpgconf --list-dirs homedir 2>/dev/null`
+a=`gpgconf --list-dirs agent-socket 2>/dev/null`
+x=`gpgconf --list-dirs agent-extra-socket 2>/dev/null`
+for s in "${f%.*}" "${f%.*}".*; do [ "$s" = "$f" ] || rm -f "$s"; done
+if ls "$h"/private-keys-v1.d/*.key >/dev/null 2>&1; then
+  rm -f "$f"
+  if [ -L "$x" ]; then
+    rm -f "$x"; [ -L "$a" ] && rm -f "$a"
+    grep -vxF no-autostart "$h/gpg.conf" > "$h/gpg.conf.tmp"; mv "$h/gpg.conf.tmp" "$h/gpg.conf"
+    gpgconf --launch gpg-agent >/dev/null 2>&1
+  fi
+elif [ -S "$f" ]; then
+  grep -qxF no-autostart "$h/gpg.conf" 2>/dev/null || { mkdir -p "$h"; chmod 700 "$h"; echo no-autostart >> "$h/gpg.conf"; }
+  gpgconf --kill gpg-agent >/dev/null 2>&1
+  mkdir -p `gpgconf --list-dirs socketdir 2>/dev/null` 2>/dev/null
+  ln -sf "$f" "$x"; ln -sf "$x" "$a"
+fi
+EOF
+)
     gpg_relink="
-        [ -S $remote_gpg ] && { [ -L \`gpgconf --list-dirs agent-socket 2>/dev/null\` ] || ! gpg --list-secret-keys --with-colons 2>/dev/null | grep -q ^sec; } && {
-          grep -qxF no-autostart \"\$HOME/.gnupg/gpg.conf\" 2>/dev/null || { mkdir -p \"\$HOME/.gnupg\"; chmod 700 \"\$HOME/.gnupg\"; echo no-autostart >> \"\$HOME/.gnupg/gpg.conf\"; };
-          gpgconf --kill gpg-agent >/dev/null 2>&1;
-          mkdir -p \`gpgconf --list-dirs socketdir 2>/dev/null\` 2>/dev/null;
-          ln -sf $remote_gpg \`gpgconf --list-dirs agent-extra-socket 2>/dev/null\` 2>/dev/null;
-          ln -sf \`gpgconf --list-dirs agent-extra-socket 2>/dev/null\` \`gpgconf --list-dirs agent-socket 2>/dev/null\` 2>/dev/null;
-        };"
+f=$remote_gpg;
+$gpg_relink"
 
     # The forwarded agent supplies secret ops, but the remote also needs the
     # public key to know which subkey to sign with. Ship our own keys (the ones
