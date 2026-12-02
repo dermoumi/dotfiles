@@ -12,6 +12,7 @@ fi
 
 # gpg has no SSH_AUTH_SOCK equivalent: land the forwarded socket at the remote's
 # extra-socket path (where socket-mounting tools look) and relink main to it.
+# Skip when the remote's own agent holds secret keys; a symlinked socket is ours.
 gpg_fwd=()
 gpg_relink=
 gpg_import=
@@ -20,7 +21,7 @@ if [[ -S $local_gpg ]]; then
     remote_gpg="/tmp/S.gpg-agent-fwd.$(id -u)"
     gpg_fwd=(-R "$remote_gpg:$local_gpg")
     gpg_relink="
-        [ -S $remote_gpg ] && {
+        [ -S $remote_gpg ] && { [ -L \`gpgconf --list-dirs agent-socket 2>/dev/null\` ] || ! gpg --list-secret-keys --with-colons 2>/dev/null | grep -q ^sec; } && {
           grep -qxF no-autostart \"\$HOME/.gnupg/gpg.conf\" 2>/dev/null || { mkdir -p \"\$HOME/.gnupg\"; chmod 700 \"\$HOME/.gnupg\"; echo no-autostart >> \"\$HOME/.gnupg/gpg.conf\"; };
           gpgconf --kill gpg-agent >/dev/null 2>&1;
           mkdir -p \`gpgconf --list-dirs socketdir 2>/dev/null\` 2>/dev/null;
