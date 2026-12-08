@@ -4,6 +4,7 @@
 #   2. a oneshot re-asserted each time tun0 appears (fights the client directly).
 - name: Keep IP forwarding on across the AWS VPN client
   when: ansible_facts['system'] == 'Linux'
+  become: true                      # system-level; play default is become:false
   block:
     - name: Persist net.ipv4.ip_forward = 1
       ansible.builtin.copy:
