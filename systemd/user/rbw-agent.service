@@ -1,0 +1,13 @@
+[Unit]
+Description=rbw agent, unlocked at start from a TPM-sealed master password
+Documentation=file://%h/.dotfiles/docs/rbw.md
+
+[Service]
+# rbw unlock starts the agent unless one is running (any rbw command may have
+# started it already), then unlocks it through scripts/rbw-pinentry.
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/rbw unlock
+
+[Install]
+WantedBy=default.target

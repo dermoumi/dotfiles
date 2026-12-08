@@ -115,6 +115,47 @@
           become: true
           when: ansible_facts.os_family == 'Archlinux'
 
+    # --- Arch: rbw as the SSH agent, unlocked at boot (see scripts/rbw-pinentry) ---
+    - name: Set up rbw (Arch)
+      when: ansible_facts.os_family == 'Archlinux'
+      vars:
+        _rbw_pinentry: "{{ playbook_dir | dirname }}/scripts/rbw-pinentry"
+      block:
+        - name: Check for rbw-agent
+          ansible.builtin.stat:
+            path: /usr/bin/rbw-agent
+          register: _rbw_agent
+
+        - name: Read the current rbw pinentry
+          ansible.builtin.command: rbw config show
+          register: _rbw_config
+          changed_when: false
+          failed_when: false
+          when: _rbw_agent.stat.exists
+
+        - name: Point rbw at the TPM-unlocking pinentry
+          ansible.builtin.command:
+            argv: [rbw, config, set, pinentry, "{{ _rbw_pinentry }}"]
+          when:
+            - _rbw_agent.stat.exists
+            - ((_rbw_config.stdout or '{}') | from_json).pinentry | default('') != _rbw_pinentry
+
+        # Linger starts the user manager at boot, so rbw unlocks before any login.
+        - name: Enable lingering for this user
+          ansible.builtin.command:
+            cmd: "loginctl enable-linger {{ ansible_facts.env.USER }}"
+            creates: "/var/lib/systemd/linger/{{ ansible_facts.env.USER }}"
+          become: true
+
+        - name: Enable and start the rbw agent
+          ansible.builtin.systemd_service:
+            name: rbw-agent.service
+            scope: user
+            enabled: true
+            state: started
+            daemon_reload: true
+          when: _rbw_agent.stat.exists
+
     # Stamp last so a failed upgrade above isn't cached — it retries next run.
     - name: Ensure the upgrade stamp directory exists
       ansible.builtin.file:

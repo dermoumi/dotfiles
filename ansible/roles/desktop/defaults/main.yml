@@ -45,3 +45,4 @@ desktop_aur:
   - kitty
   - awsvpnclient
   - wtype # noctalia kaomoji plugin types the kaomoji into the focused window
+  - rbw # Bitwarden CLI and SSH agent, see systemd/user/rbw-agent.service

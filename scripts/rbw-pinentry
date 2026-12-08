@@ -1,0 +1,15 @@
+#!/bin/sh
+# Answers rbw's unlock prompt from a TPM-sealed credential; every other prompt
+# (login, 2FA, reprompt, retry after a wrong password) goes to the real pinentry.
+cred="${XDG_CONFIG_HOME:-$HOME/.config}/rbw/master.cred"
+req=$(cat) # rbw writes every command up front, then closes stdin
+
+if [ -r "$cred" ] \
+    && printf '%s\n' "$req" | grep -qx 'SETPROMPT Master Password' \
+    && printf '%s\n' "$req" | grep -q '^SETDESC Unlock the local database for ' \
+    && ! printf '%s\n' "$req" | grep -q '^SETERROR' \
+    && pw=$(/usr/bin/systemd-creds --user decrypt --name=rbw-master "$cred" -); then
+    printf 'D %s\nOK\n' "$(printf %s "$pw" | sed 's/%/%25/g')"
+    exit 0
+fi
+printf '%s\n' "$req" | exec /usr/bin/pinentry "$@"
