@@ -120,19 +120,18 @@ open_with_nvim() {
     fi
   fi
 
-  # Without a server in scope, nvr starts a new nvim here; a unique address keeps
-  # it from reusing $NVIM or the shared /tmp/nvimsocket of another session.
-  local pane_id
+  # Without a server in scope, become nvim here so tmux shows it as the pane's command
   local server_file
-  local address="$NVIM_REMOTE_DIR/nvim.$$.sock"
-  if server_file=$(get_server_file "$tmux" "$tsession" "$twindow"); then
-    if [[ "$server_file" =~ p([0-9]+)_[0-9]+$ ]]; then
-      pane_id="%${BASH_REMATCH[1]}"
-    fi
-    address=$(<"$server_file")
+  if ! server_file=$(get_server_file "$tmux" "$tsession" "$twindow"); then
+    exec nvim --listen "$NVIM_REMOTE_DIR/nvim.$$.sock" -- "${parsed_args[@]}"
   fi
 
-  "$NVR_COMMAND" -s --servername "$address" --remote "${parsed_args[@]}"
+  local pane_id
+  if [[ "$server_file" =~ p([0-9]+)_[0-9]+$ ]]; then
+    pane_id="%${BASH_REMATCH[1]}"
+  fi
+
+  "$NVR_COMMAND" -s --servername "$(<"$server_file")" --remote "${parsed_args[@]}"
 
   # If it's in tmux, switch to the pane
   if [[ "$TMUX" ]] && [[ "$pane_id" ]] && ! ((no_switch)); then
