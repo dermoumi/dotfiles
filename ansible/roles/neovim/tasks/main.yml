@@ -12,13 +12,6 @@
   register: _pynvim
   changed_when: "'Installed' in (_pynvim.stderr | default(''))"
 
-- name: Install neovim-remote (nvr) as a uv tool
-  ansible.builtin.command:
-    cmd: "{{ uv_bin }} tool install neovim-remote"
-  register: _nvr
-  changed_when: "'Installed' in (_nvr.stderr | default(''))"
-  failed_when: _nvr.rc != 0 and 'already installed' not in (_nvr.stderr | default(''))
-
 - name: Sync neovim plugins (headless)
   ansible.builtin.command:
     cmd: "{{ mise_bin }} exec -- nvim --headless +Lazy! sync +qa"
