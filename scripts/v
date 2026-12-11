@@ -17,8 +17,18 @@ if ! [[ -x "$NVR_COMMAND" ]]; then
   uv pip install -q --python "$NVIM_VENV/bin/python" neovim neovim-remote 'setuptools<81' >&2
 fi
 
+probe_timeout=()
+if command -v timeout >/dev/null; then
+  probe_timeout=(timeout 2)
+fi
 
-get_latest_pid() {
+# True if the nvim at $1 answers; catches hung servers and stale sockets of reused pids
+server_responds() {
+  [[ "$1" ]] || return 1
+  [[ $("${probe_timeout[@]}" "$NVR_COMMAND" --nostart --servername "$1" --remote-expr 1 2>/dev/null) == 1 ]]
+}
+
+get_server_file() {
   local tmux=${1:-}
   local tsession=${2:-}
   local twindow=${3:-}
@@ -34,31 +44,24 @@ get_latest_pid() {
     name_pattern="T_${name_pattern}"
   fi
 
-  local pid_file
-  local latest_pid
-  mkdir -p "$NVIM_REMOTE_DIR"  # Ensure the directory exists
-  while true; do
-    pid_file=$(
-      command ls -1Art $NVIM_REMOTE_DIR | grep -E "^$name_pattern" | tail -n 1
-    )
-    latest_pid=$([[ "$pid_file" =~ ([0-9]+)$ ]] && echo "ERR ${BASH_REMATCH[1]}")
+  local file
+  mkdir -p "$NVIM_REMOTE_DIR"
+  # Newest first; files of dead pids are removed, unresponsive ones only skipped
+  while read -r file; do
+    [[ "$file" =~ ([0-9]+)$ ]] || continue
 
-    # Check if the pid file is valid
-    if [[ "$pid_file" =~ ([0-9]+)$ ]]; then
-      latest_pid=${BASH_REMATCH[1]}
-    else
-      return 1
+    if ! ps -p "${BASH_REMATCH[1]}" >/dev/null; then
+      rm -f "$NVIM_REMOTE_DIR/$file"
+      continue
     fi
 
-    # PID found and is running, return it
-    if ps -p "$latest_pid" > /dev/null; then
-      echo "$NVIM_REMOTE_DIR/$pid_file"
+    if server_responds "$(<"$NVIM_REMOTE_DIR/$file")"; then
+      echo "$NVIM_REMOTE_DIR/$file"
       return
     fi
+  done < <(command ls -1At "$NVIM_REMOTE_DIR" | grep -E "^$name_pattern")
 
-    # PID no longer exists, just remove the file
-    rm "$NVIM_REMOTE_DIR/$pid_file"
-  done
+  return 1
 }
 
 open_with_nvim() {
@@ -117,21 +120,19 @@ open_with_nvim() {
     fi
   fi
 
+  # Without a server in scope, nvr starts a new nvim here; a unique address keeps
+  # it from reusing $NVIM or the shared /tmp/nvimsocket of another session.
   local pane_id
-  local pid_file
-  if pid_file=$(get_latest_pid "$tmux" "$tsession" "$twindow"); then
-    if [[ "$pid_file" =~ p([0-9]+)_[0-9]+$ ]]; then
+  local server_file
+  local address="$NVIM_REMOTE_DIR/nvim.$$.sock"
+  if server_file=$(get_server_file "$tmux" "$tsession" "$twindow"); then
+    if [[ "$server_file" =~ p([0-9]+)_[0-9]+$ ]]; then
       pane_id="%${BASH_REMATCH[1]}"
     fi
-
-    local nvim_server_uri
-    nvim_server_uri=$(cat $pid_file)
-
-    export NVIM_LISTEN_ADDRESS="$nvim_server_uri"
+    address=$(<"$server_file")
   fi
 
-  # Open the file using nvr
-  $NVR_COMMAND -s --remote ${parsed_args[@]}
+  "$NVR_COMMAND" -s --servername "$address" --remote "${parsed_args[@]}"
 
   # If it's in tmux, switch to the pane
   if [[ "$TMUX" ]] && [[ "$pane_id" ]] && ! ((no_switch)); then
