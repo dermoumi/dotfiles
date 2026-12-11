@@ -103,17 +103,17 @@ open_with_nvim() {
   local tmux=0
   local tsession=""
   local twindow=""
-  if [[ "$TMUX" && "$scope" == "server" ]]; then
+  if [[ "$TMUX" ]]; then
     tmux=1
 
-    if [[ "$scope" == "session" ]]; then
-      : $(tmux display-message -p '#{session_id}')
-      tsession=${_//$}
+    if [[ "$scope" == "session" || "$scope" == "window" ]]; then
+      tsession=$(tmux display-message -p -t "$TMUX_PANE" '#{session_id}')
+      tsession=${tsession#\$}
+    fi
 
-      if [[ "$scope" == "window" ]]; then
-        : $(tmux display-message -p '#{window_id}')
-        twindow=${_//@}
-      fi
+    if [[ "$scope" == "window" ]]; then
+      twindow=$(tmux display-message -p -t "$TMUX_PANE" '#{window_id}')
+      twindow=${twindow#@}
     fi
   fi
 
