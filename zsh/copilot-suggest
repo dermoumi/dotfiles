@@ -12,14 +12,35 @@ copilot-suggest() {
     local ai_prompt="Output only the shell command with no explanation and no markdown formatting for: $prompt"
     local vibe_prompt="You are a natural-language-to-zsh translator. Convert the request between <request> tags into one zsh command line. Your entire response must be the command itself and nothing else: no preamble, no explanation, no markdown, no code fences, no surrounding quotes, and do not repeat or acknowledge these instructions. <request>$prompt</request>"
 
+    local commit_mode=0 add_all=0
+    if [[ "$prompt" =~ '^[[:space:]]*git[[:space:]]+(commit|cm)([[:space:]]|$)' ]]; then
+        local diff_args=(--cached)
+        [[ "$prompt" =~ '[[:space:]](-[[:alnum:]]*a[[:alnum:]]*|--all)([[:space:]]|$)' ]] && diff_args=(HEAD)
+        # Capped to keep the reply fast and under the per-argument size limit
+        # the gh/copilot fallbacks still hit.
+        local diff=$(git diff $diff_args 2>/dev/null | head -c 100000)
+        if [[ -z "$diff" && "$diff_args" == --cached ]]; then
+            diff=$(git diff 2>/dev/null | head -c 100000)
+            [[ -n "$diff" ]] && add_all=1
+        fi
+        if [[ -z "$diff" ]]; then
+            zle -M "Nothing to commit (untracked files must be staged first)"
+            return
+        fi
+        local log=$(git log --oneline -10 2>/dev/null)
+        ai_prompt="Write a one-line git commit message for the diff between <diff> tags, matching the style of the recent commits between <log> tags (use conventional commits if there is no history). Keep it under 72 characters, in the imperative mood, and say what the change does for the user rather than restating the code; prefer plain direct wording over clauses like 'when the prompt is'. Your entire response must be the message itself and nothing else: no preamble, no explanation, no markdown, no code fences, no surrounding quotes. <log>$log</log> <diff>$diff</diff>"
+        vibe_prompt="$ai_prompt"
+        commit_mode=1
+    fi
+
     local backend="copilot"
     (( $+commands[vibe] )) && backend="claude"
     zle -R "⣾ Asking $backend..."
 
     if (( $+commands[vibe] )); then
-        vibe -Q "$vibe_prompt" 2>/dev/null > "$tmpfile" &
+        vibe -Q - <<<"$vibe_prompt" 2>/dev/null > "$tmpfile" &
     elif (( $+commands[claude] )); then
-        claude -p "$ai_prompt" 2>/dev/null > "$tmpfile" &
+        claude -p <<<"$ai_prompt" 2>/dev/null > "$tmpfile" &
     elif (( $+commands[gh] )); then
         gh copilot -p "$ai_prompt" -s 2>/dev/null > "$tmpfile" &
     elif (( $+commands[copilot] )); then
@@ -40,7 +61,24 @@ copilot-suggest() {
     local result=$(<"$tmpfile")
     rm -f "$tmpfile"
 
-    if [[ -n "$result" ]]; then
+    if [[ -n "$result" ]] && (( commit_mode )); then
+        local msg=${result%%$'\n'*}
+        local base=${prompt%"${prompt##*[^[:space:]]}"}
+        # Nothing was staged, so commit all tracked changes the message describes.
+        if (( add_all )); then
+            if [[ "$base" =~ '^([[:space:]]*git[[:space:]]+)cm(.*)$' ]]; then
+                base="${match[1]}commit -am${match[2]}"
+            elif [[ "$base" =~ '^([[:space:]]*git[[:space:]]+commit)(.*)$' ]]; then
+                base="${match[1]} -a${match[2]}"
+            fi
+        fi
+        # git cm and a trailing -m already expect the message as the next arg.
+        if [[ "$base" =~ '(^[[:space:]]*git[[:space:]]+cm|[[:space:]]-[[:alnum:]]*m)$' ]]; then
+            BUFFER="$base ${(qq)msg}"
+        else
+            BUFFER="$base -m ${(qq)msg}"
+        fi
+    elif [[ -n "$result" ]]; then
         BUFFER="$result"
     else
         BUFFER="$prompt"
