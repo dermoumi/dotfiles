@@ -19,14 +19,10 @@ else
     TARGET_MODE="dark"
 fi
 
-# just in case nvr is currently in a mise virtualenv
-if command -v mise >/dev/null 2>/dev/null; then
-    eval "$(mise activate bash)"
-fi
-
-# Run nvr to update nvim's current theme
-if command -v nvr >/dev/null 2>/dev/null; then
+# Run nvr from nvim's provider venv (see scripts/v) to update nvim's current theme
+nvr="${NVIM_VENV:-$HOME/.local/share/venvs/nvim-venv}/bin/nvr"
+if [[ -x "$nvr" ]]; then
   for server in $(ls /run/user/$(id -u)/nvim.*.0 2>/dev/null) /tmp/nvimsocket; do
-      nvr --servername "$server" -c "set background=$TARGET_MODE" &
+      "$nvr" --servername "$server" -c "set background=$TARGET_MODE" &
   done
 fi

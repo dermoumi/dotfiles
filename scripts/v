@@ -3,16 +3,20 @@
 set -eEo pipefail
 
 : "${NVIM_REMOTE_DIR:=/tmp/nvim-remote}"
-: "${NVR_COMMAND:=}"
+: "${NVIM_VENV:=$HOME/.local/share/venvs/nvim-venv}"
+NVR_COMMAND="$NVIM_VENV/bin/nvr"
 
-if ! [[ "$NVR_COMMAND" ]]; then
-  NVR_COMMAND=$(command -v nvr || true)
+# Same venv as nvim's python3 provider (nvim/lua/core/options.lua); setuptools<81
+# keeps pkg_resources, which `nvr --version` still imports.
+if ! [[ -x "$NVR_COMMAND" ]]; then
+  if ! command -v uv >/dev/null; then
+    echo "uv not found, cannot install neovim-remote into $NVIM_VENV" >&2
+    exit 1
+  fi
+  [[ -x "$NVIM_VENV/bin/python" ]] || uv venv -q "$NVIM_VENV"
+  uv pip install -q --python "$NVIM_VENV/bin/python" neovim neovim-remote 'setuptools<81' >&2
 fi
 
-if ! [[ "$NVR_COMMAND" ]]; then
-  echo "nvr not found, please install it with: \`pip install neovim-remote\`"
-  exit 1
-fi
 
 get_latest_pid() {
   local tmux=${1:-}
