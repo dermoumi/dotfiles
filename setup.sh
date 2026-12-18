@@ -99,8 +99,36 @@ done
 # host_vars/<hostname>.yml loads. Prompt for sudo only when not already root.
 host="${target_hostname:-$(hostname -s)}"
 
+# Check the sudo password before ansible starts, so a typo doesn't fail mid-run.
+# -k ignores sudo's cached credentials, so only NOPASSWD skips the prompt.
 become_args=()
-[ "$(id -u)" -ne 0 ] && become_args+=(--ask-become-pass)
+become_dir=""
+become_writer=""
+cleanup_become() {
+    if [ -n "$become_dir" ]; then rm -rf "$become_dir"; fi
+    if [ -n "$become_writer" ]; then kill "$become_writer" 2>/dev/null || true; fi
+}
+if [ "$(id -u)" -ne 0 ] && ! sudo -k -n true 2>/dev/null; then
+    for attempt in 1 2 3; do
+        # Plain read trims spaces like ansible's password file does, so both agree.
+        read -rsp "BECOME password: " become_pass </dev/tty
+        echo
+        printf '%s\n' "$become_pass" | sudo -S -k -p '' true 2>/dev/null && break
+        if [ "$attempt" -eq 3 ]; then
+            echo "sudo rejected the password 3 times; run 'sudo -v' to see why." >&2
+            exit 1
+        fi
+        echo "Wrong password, try again." >&2
+    done
+    # Hand ansible the password through a fifo (read once): never on disk, argv or env.
+    become_dir="$(mktemp -d)"
+    trap cleanup_become EXIT
+    mkfifo -m 600 "$become_dir/pass"
+    printf '%s' "$become_pass" > "$become_dir/pass" &
+    become_writer=$!
+    unset become_pass
+    become_args+=(--become-password-file "$become_dir/pass")
+fi
 
 extra_vars=(--extra-vars "uv_bin=$uv_bin")
 [ -n "$variant" ] && extra_vars+=(--extra-vars "variant=$variant")
@@ -115,4 +143,7 @@ ansible-playbook \
     ${passthru[@]+"${passthru[@]}"} \
     ansible/site.yml
 
+# exec skips the EXIT trap, so clean up first.
+trap - EXIT
+cleanup_become
 exec zsh
