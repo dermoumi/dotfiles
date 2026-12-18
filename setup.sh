@@ -36,6 +36,12 @@ if [ ! -d "$dotfiles_dir" ]; then
     echo "Cloning dotfiles..."
     git clone https://github.com/dermoumi/dotfiles.git "$dotfiles_dir"
     git -C "$dotfiles_dir" remote set-url origin git@forge.home.dermoumi.com:sdrm/dotfiles
+else
+    echo "Updating dotfiles..."
+    # Fresh machines have no forge ssh key yet, so fall back to the GitHub mirror.
+    GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=5" git -C "$dotfiles_dir" pull --ff-only \
+        || git -C "$dotfiles_dir" pull --ff-only https://github.com/dermoumi/dotfiles.git main \
+        || echo "Could not update $dotfiles_dir; continuing with the current checkout." >&2
 fi
 cd "$dotfiles_dir"
 
