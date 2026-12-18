@@ -6,7 +6,6 @@ desktop_enabled: false
 # macOS Homebrew casks.
 desktop_casks:
   - android-platform-tools
-  - battery
   - docker-desktop
   - iina
   - thaw
