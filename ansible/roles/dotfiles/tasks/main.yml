@@ -7,6 +7,8 @@
   loop: "{{ dotfile_links }}"
   loop_control:
     label: "{{ item.dest | dirname }}"
+  # Leave $HOME alone: forcing 0755 on it would undo macOS's 0750.
+  when: item.dest | dirname != ansible_facts.env.HOME
 
 - name: Link dotfiles
   ansible.builtin.file:
