@@ -123,6 +123,21 @@
           become: true
           when: ansible_facts.os_family == 'Archlinux'
 
+    - name: Ensure the user applications directory exists (Arch)
+      ansible.builtin.file:
+        path: "{{ ansible_facts.env.HOME }}/.local/share/applications"
+        state: directory
+        mode: "0755"
+      when: ansible_facts.os_family == 'Archlinux' and 'discord' in desktop_aur
+
+    # Windscribe split tunneling matches the scope by the ID com.discordapp.Discord.
+    - name: Launch Discord through the split tunneling wrapper (Arch)
+      ansible.builtin.template:
+        src: discord.desktop.j2
+        dest: "{{ ansible_facts.env.HOME }}/.local/share/applications/discord.desktop"
+        mode: "0644"
+      when: ansible_facts.os_family == 'Archlinux' and 'discord' in desktop_aur
+
     # --- Arch: rbw as the SSH agent, unlocked at boot (see scripts/rbw-pinentry) ---
     - name: Set up rbw (Arch)
       when: ansible_facts.os_family == 'Archlinux'

@@ -1,0 +1,7 @@
+#!/bin/sh
+
+# Run Discord in a Flatpak-named scope: Windscribe split tunneling can match it
+# by app ID, which survives Discord's self-updates unlike its versioned paths.
+exec systemd-run --user --scope --collect --quiet \
+    --unit="app-flatpak-com.discordapp.Discord-$$" \
+    /usr/bin/discord "$@"
