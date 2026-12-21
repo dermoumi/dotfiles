@@ -6,3 +6,6 @@ host_extra_roles:
   - portals        # niri screencast fix; self-gates on desktop_enabled + Arch
 
 ssh_port: 11967
+
+# Unbound on OPNsense resolves everything; MagicDNS breaks under Windscribe.
+tailscale_accept_dns: false

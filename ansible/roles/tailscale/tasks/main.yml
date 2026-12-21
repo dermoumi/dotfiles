@@ -61,3 +61,18 @@
       ansible.builtin.debug:
         msg: "tailscaled is running but not logged in — run `sudo tailscale up`."
       when: _tailscale_up.rc != 0
+
+    - name: Read tailscale prefs
+      ansible.builtin.command: tailscale debug prefs
+      register: _tailscale_prefs
+      changed_when: false
+      when: _tailscale_up.rc == 0
+
+    - name: Set whether tailscale manages system DNS
+      ansible.builtin.command: >-
+        tailscale set --accept-dns={{ tailscale_accept_dns | bool | lower }}
+      changed_when: true
+      when:
+        - _tailscale_up.rc == 0
+        - (_tailscale_prefs.stdout[_tailscale_prefs.stdout.find('{'):] | from_json).CorpDNS
+          != (tailscale_accept_dns | bool)
