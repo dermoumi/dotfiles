@@ -36,7 +36,11 @@ dotfile_links_by_variant:
       dest: "{{ ansible_facts.env.HOME }}/.gnupg/gpg-agent.conf"
       dir_mode: "0700"              # gpg refuses a world-readable homedir
 
+# Per-host additions, set in host_vars (e.g. hypercube's niri and noctalia).
+dotfile_links_host: []
+
 dotfile_links: >-
   {{ dotfile_links_common
      + (dotfile_links_by_os[ansible_facts.os_family] | default([]))
-     + (dotfile_links_by_variant[variant] | default([])) }}
+     + (dotfile_links_by_variant[variant] | default([]))
+     + dotfile_links_host }}

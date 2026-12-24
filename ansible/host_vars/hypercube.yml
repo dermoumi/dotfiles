@@ -8,5 +8,14 @@ host_extra_roles:
 
 ssh_port: 11967
 
+dotfile_links_host:
+  - src: niri
+    dest: "{{ ansible_facts.env.HOME }}/.config/niri"
+  - src: noctalia
+    dest: "{{ ansible_facts.env.HOME }}/.config/noctalia"
+  - src: noctalia/state/settings.toml
+    dest: "{{ ansible_facts.env.HOME }}/.local/state/noctalia/settings.toml"
+    dir_mode: "0700"
+
 # Unbound on OPNsense resolves everything; MagicDNS breaks under Windscribe.
 tailscale_accept_dns: false

@@ -1,0 +1,274 @@
+config_version = 20
+
+[bar.default]
+center = []
+end = [ "privacy", "tray", "bluetooth", "network", "group:g1", "caffeine", "clock" ]
+font_family = "JetBrainsMono NF"
+margin_ends = 0
+padding = 13
+position = "right"
+radius = 0
+start = [ "workspaces", "cpu", "ram", "network_rx", "network_tx" ]
+thickness = 32
+widget_spacing = 12
+
+    [bar.default.dead_zone.actions]
+    scroll_down = "taskbar-cycle taskbar-cycle next"
+    scroll_up = "taskbar-cycle taskbar-cycle prev"
+
+    [[bar.default.capsule_group]]
+    accordion = false
+    accordion_direction = "end"
+    enabled = true
+    fill = "surface_container"
+    id = "g1"
+    members = [ "media", "volume", "widget" ]
+    opacity = 1.0
+    padding = 6.0
+
+[battery.device."/org/freedesktop/UPower/devices/battery_hidpp_battery_3"]
+warning_threshold = 20
+
+[brightness]
+enable_ddcutil = true
+sync_all_monitors = true
+
+[calendar]
+enabled = true
+
+[desktop_widgets]
+enabled = false
+
+[lockscreen_widgets]
+enabled = false
+schema_version = 2
+widget_order = [ "lockscreen-login-box@DP-2", "lockscreen-login-box@DP-3", "lockscreen-login-box@DP-1" ]
+
+    [lockscreen_widgets.grid]
+    cell_size = 16
+    major_interval = 4
+    visible = true
+
+    [lockscreen_widgets.widget."lockscreen-login-box@DP-1"]
+    box_height = 196.0
+    box_width = 810.0
+    cx = 1720.0
+    cy = 1258.0
+    output = "DP-1"
+    placement_height = 1440.0
+    placement_width = 3440.0
+    rotation = 0.0
+    type = "login_box"
+
+        [lockscreen_widgets.widget."lockscreen-login-box@DP-1".settings]
+        background_color = "surface_container"
+        background_opacity = 0.88
+        background_radius = 12.0
+        center_password_text = false
+        input_opacity = 1.0
+        input_radius = 6.0
+        layout = "regular"
+        show_caps_lock = true
+        show_keyboard_layout = true
+        show_login_button = true
+        show_media = true
+        show_media_controls = true
+        show_password_reveal = true
+        show_session_buttons = true
+        show_unlock_hint = true
+        show_weather = true
+
+    [lockscreen_widgets.widget."lockscreen-login-box@DP-2"]
+    box_height = 196.0
+    box_width = 810.0
+    cx = 1280.0
+    cy = 898.0
+    output = "DP-2"
+    placement_height = 1080.0
+    placement_width = 2560.0
+    rotation = 0.0
+    type = "login_box"
+
+        [lockscreen_widgets.widget."lockscreen-login-box@DP-2".settings]
+        background_color = "surface_container"
+        background_opacity = 0.88
+        background_radius = 12.0
+        center_password_text = false
+        input_opacity = 1.0
+        input_radius = 6.0
+        layout = "regular"
+        show_caps_lock = true
+        show_keyboard_layout = true
+        show_login_button = true
+        show_media = true
+        show_media_controls = true
+        show_password_reveal = true
+        show_session_buttons = true
+        show_unlock_hint = true
+        show_weather = true
+
+    [lockscreen_widgets.widget."lockscreen-login-box@DP-3"]
+    box_height = 196.0
+    box_width = 810.0
+    cx = 1720.0
+    cy = 1258.0
+    output = "DP-3"
+    placement_height = 1440.0
+    placement_width = 3440.0
+    rotation = 0.0
+    type = "login_box"
+
+        [lockscreen_widgets.widget."lockscreen-login-box@DP-3".settings]
+        background_color = "surface_container"
+        background_opacity = 0.88
+        background_radius = 12.0
+        center_password_text = false
+        input_opacity = 1.0
+        input_radius = 6.0
+        layout = "regular"
+        show_caps_lock = true
+        show_keyboard_layout = true
+        show_login_button = true
+        show_media = true
+        show_media_controls = true
+        show_password_reveal = true
+        show_session_buttons = true
+        show_unlock_hint = true
+        show_weather = true
+
+[notification]
+layer = "overlay"
+monitors = [ "DP-2" ]
+position = "bottom_right"
+
+[osd]
+background_opacity = 0.3999999910593033
+monitors = [ "DP-2" ]
+position = "bottom_right"
+position_vertical = "bottom_right"
+
+    [osd.kinds]
+    media = false
+
+[plugin_settings."blackbartblues/audio-switcher"]
+show_percentage = false
+
+[plugin_settings."dunarand/bookmarks"]
+panel_open_near_click = false
+panel_placement = "floating"
+panel_position = "center"
+show_info_button = false
+
+[plugins]
+auto_update = "official"
+enabled = [
+    "noctalia/bitwarden",
+    "weinguyen/shell-command",
+    "dunarand/bookmarks",
+    "blackbartblues/audio-switcher",
+    "noctalia/kaomoji"
+]
+
+    [[plugins.source]]
+    kind = "git"
+    location = "https://github.com/noctalia-dev/official-plugins"
+    name = "official"
+
+    [[plugins.source]]
+    kind = "git"
+    location = "https://github.com/noctalia-dev/community-plugins"
+    name = "community"
+
+    [[plugins.source]]
+    kind = "path"
+    location = "/home/sdrm/.dotfiles/noctalia/local-plugins"
+    name = "dotfiles"
+
+[shell]
+clipboard_auto_paste = "shift_insert"
+
+    [shell.launcher]
+    auto_paste = "shift_insert"
+
+    [shell.panel]
+    open_near_click_control_center = true
+
+    [shell.shadow]
+    alpha = 0.40999999083578587
+
+[theme]
+builtin = "Ayu"
+community_palette = "Oxocarbon"
+source = "builtin"
+wallpaper_scheme = "m3-content"
+
+[wallpaper]
+directory = "/home/sdrm/Pictures/wallpapers"
+transition = []
+
+    [wallpaper.default]
+    path = "/home/sdrm/Pictures/wallpapers/cube.jpg"
+
+    [wallpaper.last]
+    path = "/home/sdrm/Pictures/wallpapers/cube.jpg"
+
+    [wallpaper.monitors.DP-2]
+    path = "/home/sdrm/Pictures/wallpapers/cube.jpg"
+
+    [wallpaper.monitors.DP-3]
+    path = "/home/sdrm/Pictures/wallpapers/cube.jpg"
+
+[widget.clock]
+color = "tertiary"
+format = "{:%H:%M · %m %d}"
+
+[widget.cpu]
+color = "primary"
+
+[widget.network]
+show_label = false
+
+[widget.network_rx]
+color = "on_surface_variant"
+font_scale = 0.75
+label_show_units = false
+
+[widget.network_tx]
+color = "on_surface_variant"
+font_scale = 0.75
+label_show_units = false
+
+[widget.privacy]
+active_color = "secondary"
+hide_inactive = true
+icon_spacing = 10
+scale = 1.05
+
+[widget.ram]
+color = "secondary"
+font_scale = 0.75
+label_show_units = false
+
+[widget.tray]
+color = "on_tertiary_container"
+colorize_icons = true
+icon_color = "on_surface"
+icon_type = "desktop"
+
+[widget.volume]
+enabled = false
+show_label = false
+
+[widget.widget]
+type = "blackbartblues/audio-switcher:widget"
+
+[widget.workspaces]
+active_pill_size = 1.85
+capsule_radius = "auto"
+empty_color = "on_surface"
+focused_color = "tertiary"
+focused_output_only = true
+hide_when_empty = true
+occupied_color = "on_surface"
+pill_scale = 0.8
+show_labels = false
