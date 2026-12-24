@@ -1,1 +1,1 @@
-SUBSYSTEM=="net", ACTION=="add", ATTR{address}=="{{ igc_mac }}", NAME="{{ igc_ifname }}", RUN+="/usr/bin/ethtool --set-eee {{ igc_ifname }} eee off"
+SUBSYSTEM=="net", ACTION=="add", ATTR{address}=="{{ igc_mac }}", NAME="{{ igc_ifname }}", RUN+="/usr/bin/ethtool --set-eee {{ igc_ifname }} eee off", RUN+="/usr/bin/ethtool -s {{ igc_ifname }} wol g"

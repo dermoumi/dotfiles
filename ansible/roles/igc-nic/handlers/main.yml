@@ -3,8 +3,11 @@
   ansible.builtin.command: udevadm control --reload-rules
   listen: Apply igc udev rule
 
-- name: Turn EEE off now
+- name: Turn EEE off and magic-packet WoL on now
   become: true
-  ansible.builtin.command: ethtool --set-eee {{ igc_ifname }} eee off
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - ethtool --set-eee {{ igc_ifname }} eee off
+    - ethtool -s {{ igc_ifname }} wol g
   failed_when: false
   listen: Apply igc udev rule

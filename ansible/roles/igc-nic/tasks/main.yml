@@ -3,7 +3,7 @@
   when: ansible_facts['system'] == 'Linux'
   become: true
   block:
-    - name: Pin the interface name and turn EEE off
+    - name: Pin the interface name, turn EEE off and enable Wake-on-LAN
       ansible.builtin.template:
         src: 70-persistent-net.rules.j2
         dest: /etc/udev/rules.d/70-persistent-net.rules
@@ -12,7 +12,7 @@
         mode: "0644"
       notify: Apply igc udev rule
 
-    - name: Re-enumerate the NIC around suspend
+    - name: Re-enumerate the NIC after resume
       ansible.builtin.template:
         src: igc-reprobe.j2
         dest: /usr/lib/systemd/system-sleep/igc-reprobe
