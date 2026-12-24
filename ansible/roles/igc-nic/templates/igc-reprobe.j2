@@ -1,0 +1,13 @@
+#!/bin/bash
+# A driver rebind after deep suspend leaves the chip half-initialised and it drops off
+# the bus hours later; removing it and rescanning gives the same clean probe as a cold boot.
+case "$1" in
+    pre)
+        dev=/sys/class/net/{{ igc_ifname }}/device
+        [[ -e $dev ]] && echo 1 > "$dev/remove"
+        ;;
+    post)
+        echo 1 > /sys/bus/pci/rescan
+        ;;
+esac
+exit 0

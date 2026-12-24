@@ -1,0 +1,10 @@
+- name: Reload udev rules
+  become: true
+  ansible.builtin.command: udevadm control --reload-rules
+  listen: Apply igc udev rule
+
+- name: Turn EEE off now
+  become: true
+  ansible.builtin.command: ethtool --set-eee {{ igc_ifname }} eee off
+  failed_when: false
+  listen: Apply igc udev rule

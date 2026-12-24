@@ -1,0 +1,26 @@
+# EEE causes link flaps; deep suspend makes the chip drop off the PCIe bus hours after resume.
+- name: Work around Intel I226-V instability
+  when: ansible_facts['system'] == 'Linux'
+  become: true
+  block:
+    - name: Pin the interface name and turn EEE off
+      ansible.builtin.template:
+        src: 70-persistent-net.rules.j2
+        dest: /etc/udev/rules.d/70-persistent-net.rules
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Apply igc udev rule
+
+    - name: Re-enumerate the NIC around suspend
+      ansible.builtin.template:
+        src: igc-reprobe.j2
+        dest: /usr/lib/systemd/system-sleep/igc-reprobe
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Remove the old rebind-only sleep hook
+      ansible.builtin.file:
+        path: /usr/lib/systemd/system-sleep/igc-rebind
+        state: absent
