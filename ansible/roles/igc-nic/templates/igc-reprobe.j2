@@ -1,20 +1,24 @@
 #!/bin/bash
 # A driver rebind after deep suspend leaves the chip half-initialised and it drops off the bus
 # hours later. Re-enumerate after resume only, so the driver still arms Wake-on-LAN before sleep.
-[[ $1 == post ]] || exit 0
-
 net=/sys/class/net/{{ igc_ifname }}
-start=$(date +%s%N)
-ms() { echo $((($(date +%s%N) - start) / 1000000)); }
+ms() { echo $((($(date +%s%N) - $1) / 1000000)); }
 
-[[ -e $net/device ]] && echo 1 > "$net/device/remove"
-echo 1 > /sys/bus/pci/rescan
-rescanned=$(ms)
-
-for _ in {1..150}; do
-    [[ $(cat "$net/operstate" 2>/dev/null) == up ]] && break
-    sleep 0.1
-done
-state=$(cat "$net/operstate" 2>/dev/null || echo missing)
-logger -t igc-reprobe "rescan ${rescanned}ms, link $state after $(ms)ms"
+case $1 in
+    post)
+        start=$(date +%s%N)
+        [[ -e $net/device ]] && echo 1 > "$net/device/remove"
+        echo 1 > /sys/bus/pci/rescan
+        # NetworkManager waits for sleep hooks to exit, so time the reconnect from outside.
+        systemd-run --no-block --quiet --collect "$0" measure "$start" "$(ms "$start")"
+        ;;
+    measure)
+        for _ in {1..600}; do
+            [[ -n $(ip -4 -o addr show dev {{ igc_ifname }} 2>/dev/null) ]] && break
+            sleep 0.1
+        done
+        addr=$(ip -4 -o addr show dev {{ igc_ifname }} 2>/dev/null | awk '{print $4}')
+        logger -t igc-reprobe "rescan $3ms, ${addr:-no address} after $(ms "$2")ms"
+        ;;
+esac
 exit 0
