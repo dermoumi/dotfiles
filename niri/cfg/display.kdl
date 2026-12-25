@@ -5,7 +5,7 @@
 
 // Main
 output "Huawei Technologies Co., Inc. ZQE-CAA 0xC080F622" {
-    mode "3440x1440@165.0"
+    mode "3440x1440@164.999"
     position x=0 y=1080
     scale 1
 }
