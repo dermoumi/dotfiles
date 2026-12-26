@@ -18,7 +18,7 @@ FAILSAFE_TEMP = 100
 CUSTOM, DEFAULT = 3, 4
 
 # (temperature in C, duty in %). The firmware ignores points after the fourth.
-FAN_CURVE = [(55, 25), (70, 45), (80, 70), (90, 100)]
+FAN_CURVE = [(55, 25), (70, 45), (80, 50), (90, 100)]
 PUMP_CURVE = [(55, 60), (70, 75), (80, 90), (90, 100)]
 # Three radiator fan slots, the small fan behind the screen, the pump.
 SLOTS = [FAN_CURVE] * 4 + [PUMP_CURVE]
