@@ -1,0 +1,49 @@
+# The cooler runs at constant loud speeds unless the PC sends it curves and the CPU temperature.
+- name: Control the MSI CoreLiquid S360 cooler
+  when: ansible_facts['system'] == 'Linux'
+  become: true
+  block:
+    - name: Give the input group access to the cooler
+      ansible.builtin.copy:
+        src: 70-coreliquid.rules
+        dest: /etc/udev/rules.d/70-coreliquid.rules
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Apply cooler udev rule
+
+    - name: Install the control script
+      ansible.builtin.copy:
+        src: coreliquid-fans
+        dest: /usr/local/bin/coreliquid-fans
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart the cooler control
+
+    - name: Install the service
+      ansible.builtin.copy:
+        src: coreliquid-fans.service
+        dest: /etc/systemd/system/coreliquid-fans.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart the cooler control
+
+    - name: Apply pending cooler changes
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable the service
+      ansible.builtin.systemd_service:
+        name: coreliquid-fans.service
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Load the motherboard fan sensors at boot
+      ansible.builtin.copy:
+        dest: /etc/modules-load.d/nct6775.conf
+        content: "nct6775\n"
+        owner: root
+        group: root
+        mode: "0644"

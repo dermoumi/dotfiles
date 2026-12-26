@@ -1,0 +1,120 @@
+#!/usr/bin/python3
+"""Drives the MSI MEG CoreLiquid S360 fans and pump from the CPU temperature.
+
+Usage: coreliquid-fans [--default]
+
+--default puts the cooler back on its constant built-in speeds and exits.
+"""
+import glob
+import os
+import select
+import socket
+import sys
+import time
+
+DEVICE_ID = "00000DB0:00006A05"
+INTERVAL = 2
+FAILSAFE_TEMP = 100
+CUSTOM, DEFAULT = 3, 4
+
+# (temperature in C, duty in %). The firmware ignores points after the fourth.
+FAN_CURVE = [(55, 25), (70, 45), (80, 70), (90, 100)]
+PUMP_CURVE = [(55, 60), (70, 75), (80, 90), (90, 100)]
+# Three radiator fan slots, the small fan behind the screen, the pump.
+SLOTS = [FAN_CURVE] * 4 + [PUMP_CURVE]
+
+
+def open_cooler():
+    for path in glob.glob("/sys/class/hidraw/hidraw*"):
+        with open(f"{path}/device/uevent") as uevent:
+            if DEVICE_ID in uevent.read():
+                return os.open(f"/dev/{os.path.basename(path)}", os.O_RDWR)
+    sys.exit("cooler not found")
+
+
+def send(fd, command, payload=b""):
+    os.write(fd, bytes([0xD0, command, *payload]).ljust(64, b"\0"))
+
+
+def read_config(fd, command):
+    while select.select([fd], [], [], 0)[0]:
+        os.read(fd, 64)
+    send(fd, command)
+    deadline = time.monotonic() + 1
+    while select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
+        reply = os.read(fd, 64)
+        # Both config queries are answered with 0x32.
+        if reply[:2] == b"\xd0\x32":
+            return reply[2:42]
+    sys.exit("cooler does not answer")
+
+
+def write_config(fd, duties, temps):
+    send(fd, 0x40, duties)
+    time.sleep(0.1)
+    send(fd, 0x41, temps)
+    time.sleep(0.1)
+
+
+def build_curve_config(field):
+    blocks = [bytes([CUSTOM, *(point[field] for point in curve)]) for curve in SLOTS]
+    return b"".join(block.ljust(8, b"\0") for block in blocks)
+
+
+def read_cpu_temp():
+    for path in glob.glob("/sys/class/hwmon/hwmon*"):
+        try:
+            with open(f"{path}/name") as name:
+                if name.read().strip() != "k10temp":
+                    continue
+            with open(f"{path}/temp1_input") as tctl:
+                temp = round(int(tctl.read()) / 1000)
+        except (OSError, ValueError):
+            continue
+        if temp > 0:
+            return min(temp, 100)
+    return None
+
+
+def notify(state):
+    address = os.environ.get("NOTIFY_SOCKET")
+    if not address:
+        return
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+        sock.sendto(state, address.replace("@", "\0", 1))
+
+
+def run(fd):
+    temps, duties = build_curve_config(0), build_curve_config(1)
+    sensor_ok = True
+    while True:
+        temp = read_cpu_temp()
+        if (temp is not None) != sensor_ok:
+            sensor_ok = not sensor_ok
+            message = "CPU temperature is back" if sensor_ok else "no CPU temperature, going to full speed"
+            print(message, flush=True)
+        send(fd, 0x85, [0, 0, FAILSAFE_TEMP if temp is None else temp, 0])
+
+        # The cooler forgets its curves when it loses power, for example in sleep.
+        if read_config(fd, 0x32) != duties or read_config(fd, 0x33) != temps:
+            print("setting the curves", flush=True)
+            write_config(fd, duties, temps)
+
+        notify(b"READY=1\nWATCHDOG=1")
+        time.sleep(INTERVAL)
+
+
+def main():
+    args = sys.argv[1:]
+    if args not in ([], ["--default"]):
+        sys.exit(__doc__)
+    fd = open_cooler()
+    if args:
+        blocks = bytes([DEFAULT]).ljust(8, b"\0") * len(SLOTS)
+        write_config(fd, blocks, blocks)
+    else:
+        run(fd)
+
+
+if __name__ == "__main__":
+    main()

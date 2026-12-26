@@ -1,0 +1,22 @@
+[Unit]
+Description=MSI CoreLiquid fan and pump control
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/coreliquid-fans
+# Also runs after a crash: the cooler would keep its last speed otherwise.
+ExecStopPost=-/usr/local/bin/coreliquid-fans --default
+Restart=always
+RestartSec=2
+WatchdogSec=30
+
+DynamicUser=yes
+SupplementaryGroups=input
+DevicePolicy=closed
+DeviceAllow=char-hidraw rw
+PrivateNetwork=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

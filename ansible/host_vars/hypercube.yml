@@ -5,6 +5,7 @@ host_extra_roles:
   - ip-forward
   - portals        # niri screencast fix; self-gates on desktop_enabled + Arch
   - igc-nic        # Intel I226-V: EEE off, re-enumerate around suspend
+  - coreliquid     # MSI CoreLiquid S360: quiet fan and pump curves
 
 ssh_port: 11967
 
