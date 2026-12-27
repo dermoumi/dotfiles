@@ -1,0 +1,51 @@
+logging {
+  level = "warn"
+}
+
+prometheus.exporter.unix "device" {
+  disable_collectors = ["ipvs", "mdadm", "nfs", "nfsd", "rapl", "schedstat", "softnet", "zfs"]
+
+  filesystem {
+    fs_types_exclude = "^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|efivarfs|fuse.*|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|pstore|ramfs|rpc_pipefs|securityfs|squashfs|sysfs|tmpfs|tracefs)$"
+  }
+
+  netclass {
+    ignored_devices = "^(br-|docker|veth).*"
+  }
+
+  netdev {
+    device_exclude = "^(br-|docker|veth).*"
+  }
+
+  // Cooler readings from coreliquid-fans, graphics card and SSD readings from device-sensors.
+  textfile {
+    directory = "/run/device-metrics/*"
+  }
+}
+
+prometheus.scrape "device" {
+  targets         = prometheus.exporter.unix.device.targets
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.home.receiver]
+}
+
+prometheus.remote_write "home" {
+  external_labels = {
+    host = "{{ devices_monitoring_host }}",
+    os   = "linux",
+  }
+
+  endpoint {
+    url = "{{ devices_monitoring_url }}"
+
+    basic_auth {
+      username      = "{{ devices_monitoring_host }}"
+      password_file = sys.env("CREDENTIALS_DIRECTORY") + "/push-password"
+    }
+
+    write_relabel_config {
+      action = "labeldrop"
+      regex  = "instance"
+    }
+  }
+}

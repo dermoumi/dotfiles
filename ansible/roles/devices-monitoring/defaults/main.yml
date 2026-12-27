@@ -1,0 +1,5 @@
+# Also the username of this device's push password (homelab repo, scripts/loki_auth.py).
+devices_monitoring_host: "{{ inventory_hostname }}"
+devices_monitoring_url: https://devices-metrics.home.dermoumi.com/api/v1/write
+# Placed by hand: this repo is public.
+devices_monitoring_password_file: "{{ ansible_facts.env.HOME }}/.config/devices-monitoring/push-password"

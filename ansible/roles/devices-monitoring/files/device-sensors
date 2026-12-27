@@ -1,0 +1,78 @@
+#!/usr/bin/python3
+"""Writes graphics card and SSD health readings for Alloy, which can't read them itself."""
+import glob
+import json
+import os
+import subprocess
+import time
+
+GPU_INTERVAL = 15
+SSD_INTERVAL = 300
+
+GPU_METRICS = {
+    "temperature.gpu": ("nvidia_gpu_temperature_celsius", 1),
+    "fan.speed": ("nvidia_gpu_fan_speed_percent", 1),
+    "power.draw": ("nvidia_gpu_power_watts", 1),
+    "utilization.gpu": ("nvidia_gpu_utilization_percent", 1),
+    "memory.used": ("nvidia_gpu_memory_used_bytes", 1024**2),
+    "memory.total": ("nvidia_gpu_memory_total_bytes", 1024**2),
+}
+SSD_METRICS = {
+    "critical_warning": "nvme_critical_warning",
+    "percentage_used": "nvme_percentage_used",
+    "available_spare": "nvme_available_spare_percent",
+    "media_errors": "nvme_media_errors_total",
+}
+
+
+def run(*command):
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def read_gpus():
+    query = ",".join(["index", *GPU_METRICS])
+    lines = []
+    for row in run("nvidia-smi", f"--query-gpu={query}", "--format=csv,noheader,nounits").splitlines():
+        index, *values = row.split(", ")
+        for (name, factor), value in zip(GPU_METRICS.values(), values):
+            try:
+                lines.append(f'{name}{{gpu="{index}"}} {float(value) * factor}')
+            except ValueError:
+                continue
+    return lines
+
+
+def read_ssds():
+    lines = []
+    for path in sorted(glob.glob("/dev/nvme[0-9]")):
+        # smartctl exits non-zero when the SSD reports a fault, so only its output counts.
+        try:
+            health = json.loads(run("smartctl", "--json", "--attributes", path))["nvme_smart_health_information_log"]
+        except (ValueError, KeyError):
+            continue
+        device = os.path.basename(path)
+        lines += [f'{name}{{device="{device}"}} {health[key]}' for key, name in SSD_METRICS.items() if key in health]
+    return lines
+
+
+def write_metrics(lines):
+    path = f"{os.environ['RUNTIME_DIRECTORY']}/sensors.prom"
+    with open(f"{path}.tmp", "w") as file:
+        file.write("".join(f"{line}\n" for line in lines))
+    os.replace(f"{path}.tmp", path)
+
+
+def main():
+    ssds, next_ssd_read = [], 0
+    while True:
+        if time.monotonic() >= next_ssd_read:
+            ssds, next_ssd_read = read_ssds(), time.monotonic() + SSD_INTERVAL
+        write_metrics(read_gpus() + ssds)
+        time.sleep(GPU_INTERVAL)
+
+
+if __name__ == "__main__":
+    main()

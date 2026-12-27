@@ -1,0 +1,4 @@
+[Service]
+LoadCredential=push-password:{{ devices_monitoring_password_file }}
+ExecStart=
+ExecStart=/usr/bin/grafana-alloy run --disable-reporting --storage.path=/var/lib/grafana-alloy/data /etc/devices-monitoring/config.alloy

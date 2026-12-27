@@ -6,6 +6,7 @@ host_extra_roles:
   - portals        # niri screencast fix; self-gates on desktop_enabled + Arch
   - igc-nic        # Intel I226-V: EEE off, re-enumerate around suspend
   - coreliquid     # MSI CoreLiquid S360: quiet fan and pump curves
+  - devices-monitoring  # metrics to the homelab's Devices dashboard
 
 ssh_port: 11967
 

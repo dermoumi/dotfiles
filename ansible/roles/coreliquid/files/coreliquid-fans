@@ -36,17 +36,50 @@ def send(fd, command, payload=b""):
     os.write(fd, bytes([0xD0, command, *payload]).ljust(64, b"\0"))
 
 
-def read_config(fd, command):
+def query(fd, command, echo):
     while select.select([fd], [], [], 0)[0]:
         os.read(fd, 64)
     send(fd, command)
     deadline = time.monotonic() + 1
     while select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
         reply = os.read(fd, 64)
-        # Both config queries are answered with 0x32.
-        if reply[:2] == b"\xd0\x32":
-            return reply[2:42]
-    sys.exit("cooler does not answer")
+        if reply[:2] == bytes([0xD0, echo]):
+            return reply
+    return None
+
+
+def read_config(fd, command):
+    # Both config queries are answered with 0x32.
+    reply = query(fd, command, 0x32)
+    if reply is None:
+        sys.exit("cooler does not answer")
+
+    return reply[2:42]
+
+
+# Never exits: monitoring must not stop the cooler control.
+def write_metrics(fd):
+    directory = os.environ.get("RUNTIME_DIRECTORY")
+    if not directory:
+        return
+
+    status = query(fd, 0x31, 0x31)
+    if status is None or len(status) < 16:
+        return
+
+    readings = {
+        "coreliquid_radiator_fan_rpm": int.from_bytes(status[2:4], "little"),
+        "coreliquid_screen_fan_rpm": int.from_bytes(status[8:10], "little"),
+        "coreliquid_pump_rpm": int.from_bytes(status[10:12], "little"),
+        "coreliquid_liquid_temperature_celsius": status[14] + status[15] / 10,
+    }
+    path = f"{directory}/coreliquid.prom"
+    try:
+        with open(f"{path}.tmp", "w") as file:
+            file.write("".join(f"{name} {value}\n" for name, value in readings.items()))
+        os.replace(f"{path}.tmp", path)
+    except OSError as error:
+        print(f"cannot write the metrics: {error}", flush=True)
 
 
 def write_config(fd, duties, temps):
@@ -100,6 +133,7 @@ def run(fd):
             print("setting the curves", flush=True)
             write_config(fd, duties, temps)
 
+        write_metrics(fd)
         notify(b"READY=1\nWATCHDOG=1")
         time.sleep(INTERVAL)
 

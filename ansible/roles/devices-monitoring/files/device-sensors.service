@@ -1,0 +1,20 @@
+[Unit]
+Description=Graphics card and SSD readings for monitoring
+
+[Service]
+ExecStart=/usr/local/bin/device-sensors
+Restart=always
+RestartSec=10
+RuntimeDirectory=device-metrics/sensors
+
+# Root with one capability: SSD health needs an admin command.
+CapabilityBoundingSet=CAP_SYS_ADMIN
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

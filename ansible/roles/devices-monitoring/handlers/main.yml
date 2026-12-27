@@ -1,0 +1,13 @@
+- name: Restart device-sensors
+  become: true
+  ansible.builtin.systemd_service:
+    name: device-sensors.service
+    state: restarted
+    daemon_reload: true
+
+- name: Restart Alloy
+  become: true
+  ansible.builtin.systemd_service:
+    name: grafana-alloy.service
+    state: restarted
+    daemon_reload: true

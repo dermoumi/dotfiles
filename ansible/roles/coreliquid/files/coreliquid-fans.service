@@ -10,6 +10,8 @@ ExecStopPost=-/usr/local/bin/coreliquid-fans --default
 Restart=always
 RestartSec=2
 WatchdogSec=30
+# Read by Alloy (role devices-monitoring).
+RuntimeDirectory=device-metrics/coreliquid
 
 DynamicUser=yes
 SupplementaryGroups=input

@@ -1,0 +1,77 @@
+# Sends this device's metrics home (homelab repo, k8s/infra/devices-monitoring).
+- name: Send this device's metrics home
+  when: ansible_facts.os_family == 'Archlinux'
+  block:
+    - name: Look for the push password
+      ansible.builtin.stat:
+        path: "{{ devices_monitoring_password_file }}"
+      register: _push_password
+
+    - name: Require the push password
+      ansible.builtin.assert:
+        that: _push_password.stat.exists
+        fail_msg: "Put this device's push password in {{ devices_monitoring_password_file }} (mode 0600), then re-run."
+
+    - name: Install Alloy and the sensor tools
+      become: true
+      ansible.builtin.package:
+        name: [grafana-alloy, smartmontools]
+        state: present
+
+    - name: Create the config directories
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - /etc/devices-monitoring
+        - /etc/systemd/system/grafana-alloy.service.d
+
+    - name: Install the sensor script
+      become: true
+      ansible.builtin.copy:
+        src: device-sensors
+        dest: /usr/local/bin/device-sensors
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart device-sensors
+
+    - name: Install the sensor service
+      become: true
+      ansible.builtin.copy:
+        src: device-sensors.service
+        dest: /etc/systemd/system/device-sensors.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart device-sensors
+
+    - name: Configure Alloy
+      become: true
+      ansible.builtin.template:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - src: config.alloy.j2
+          dest: /etc/devices-monitoring/config.alloy
+        - src: override.conf.j2
+          dest: /etc/systemd/system/grafana-alloy.service.d/override.conf
+      notify: Restart Alloy
+
+    - name: Enable the services
+      become: true
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop:
+        - device-sensors.service
+        - grafana-alloy.service
