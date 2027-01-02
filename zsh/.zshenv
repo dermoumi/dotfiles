@@ -13,6 +13,8 @@ if [ -S "$XDG_RUNTIME_DIR/ssh-agent.socket" ]; then
     export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
 elif [ -S "$XDG_RUNTIME_DIR/rbw/ssh-agent-socket" ]; then
     export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/rbw/ssh-agent-socket"
+elif [ -S "$HOME/Library/Application Support/rbw/ssh-agent-socket" ]; then
+    export SSH_AUTH_SOCK="$HOME/Library/Application Support/rbw/ssh-agent-socket"
 elif [ -S "$HOME/.bitwarden-ssh-agent.sock" ]; then
     export SSH_AUTH_SOCK="$HOME/.bitwarden-ssh-agent.sock"
 fi

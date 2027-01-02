@@ -59,7 +59,7 @@ fi
 "${ssh_cmd[@]}" "${gpg_fwd[@]}" -t "$@" 'sh -c "'"$prelude"'
     sock=/tmp/ssock.`id -u`;
     rm \$sock 2>/dev/null;
-    ln -s $SSH_AUTH_SOCK \$sock;
+    ln -s \"\$SSH_AUTH_SOCK\" \$sock;
     export SSH_AUTH_SOCK=\$sock;'"$gpg_relink"''"$gpg_import"'
     command -v tmux >/dev/null && (tmux -u attach 2>/dev/null || tmux -u new)
 "'

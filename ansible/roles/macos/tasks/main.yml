@@ -35,6 +35,11 @@
         state: directory
         mode: "0755"
 
+    - name: Check for rbw's launchd service
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/Library/LaunchAgents/io.github.timothefcn.rbw-ng.rbw-agent.plist"
+      register: _rbw_service
+
     - name: Install the session-env LaunchAgent
       ansible.builtin.template:
         src: session-env.plist.j2

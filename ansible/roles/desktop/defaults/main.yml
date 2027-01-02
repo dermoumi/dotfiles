@@ -45,9 +45,11 @@ desktop_aur:
   - awsvpnclient
   - wtype # noctalia kaomoji plugin types the kaomoji into the focused window
 
-# rbw-ng (Bitwarden CLI and SSH agent, Arch only), from its GitHub releases.
+# rbw-ng (Bitwarden CLI and SSH agent, Arch and macOS), from its GitHub releases.
 # Pinned: a new version needs its .sha256 values, see docs/rbw.md.
 rbw_ng_version: 1.24.0
 rbw_ng_sha256:
-  x86_64: af2cb5c8616b9783643c97ec37a2936857cc10a880dea6ab3c5731962523a66b
-  aarch64: 4b00cd447a08b8a928adbbee68264325072860b478d2126a9ed23f87858e32c8
+  x86_64-unknown-linux-musl: af2cb5c8616b9783643c97ec37a2936857cc10a880dea6ab3c5731962523a66b
+  aarch64-unknown-linux-musl: 4b00cd447a08b8a928adbbee68264325072860b478d2126a9ed23f87858e32c8
+  x86_64-apple-darwin: 82bf8c80a9ddae176aa1affcd70e1049dd110a20fa0f557611545239aac2b3bd
+  aarch64-apple-darwin: ddc31573b8a286249cb0ff3ca7637eb527e7bf26c30f7d7c6e4d5abaf7234519

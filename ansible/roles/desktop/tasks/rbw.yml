@@ -1,0 +1,145 @@
+---
+- name: Install rbw-ng
+  become: true
+  vars:
+    _rbw_arch: "{{ 'aarch64' if ansible_facts.architecture == 'arm64' else ansible_facts.architecture }}"
+    _rbw_target: "{{ _rbw_arch }}-{{ 'apple-darwin' if ansible_facts.os_family == 'Darwin' else 'unknown-linux-musl' }}"
+    _rbw_release: "rbw-ng-{{ rbw_ng_version }}-{{ _rbw_target }}"
+  block:
+    - name: Ensure the install directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /opt
+        - /usr/local/bin
+        - /usr/local/share/zsh/site-functions
+
+    - name: Download rbw-ng
+      ansible.builtin.get_url:
+        url: "https://github.com/TimotheFCN/rbw-ng/releases/download/{{ rbw_ng_version }}/{{ _rbw_release }}.tar.gz"
+        dest: "/opt/{{ _rbw_release }}.tar.gz"
+        checksum: "sha256:{{ rbw_ng_sha256[_rbw_target] }}"
+        mode: "0644"
+
+    # Not unarchive: it rejects macOS's tar. Moved into place only once complete.
+    - name: Unpack rbw-ng
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          rm -rf .rbw-ng-unpack
+          mkdir .rbw-ng-unpack
+          tar -xzf "{{ _rbw_release }}.tar.gz" --no-same-owner -C .rbw-ng-unpack
+          chmod -R u=rwX,go=rX .rbw-ng-unpack
+          mv ".rbw-ng-unpack/{{ _rbw_release }}" .
+          rmdir .rbw-ng-unpack
+        chdir: /opt
+        creates: "/opt/{{ _rbw_release }}"
+
+    - name: Link rbw-ng as rbw
+      ansible.builtin.file:
+        src: "/opt/{{ _rbw_release }}/{{ item.src }}"
+        dest: "/usr/local/{{ item.dest }}"
+        state: link
+        force: true
+      loop:
+        - { src: rbw, dest: bin/rbw }
+        - { src: rbw-agent, dest: bin/rbw-agent }
+        - { src: completion/zsh, dest: share/zsh/site-functions/_rbw }
+      loop_control:
+        label: "{{ item.dest }}"
+      register: _rbw_links
+
+- name: Read the current rbw config
+  ansible.builtin.command: /usr/local/bin/rbw config show
+  register: _rbw_config_json
+  changed_when: false
+  failed_when: false
+
+- name: Parse the current rbw config
+  ansible.builtin.set_fact:
+    _rbw_config: "{{ _rbw_config_json.stdout | default('{}', true) | from_json }}"
+
+# Unlocked at boot from a TPM-sealed password (see scripts/rbw-pinentry).
+- name: Run rbw as the SSH agent (Arch)
+  when: ansible_facts.os_family == 'Archlinux'
+  vars:
+    _rbw_pinentry: "{{ playbook_dir | dirname }}/scripts/rbw-pinentry"
+  block:
+    - name: Remove the original rbw
+      ansible.builtin.package:
+        name: rbw
+        state: absent
+      become: true
+
+    - name: Point rbw at the TPM-unlocking pinentry
+      ansible.builtin.command:
+        argv: [/usr/local/bin/rbw, config, set, pinentry, "{{ _rbw_pinentry }}"]
+      when: _rbw_config.pinentry | default('') != _rbw_pinentry
+
+    # Linger starts the user manager at boot, so rbw unlocks before any login.
+    - name: Enable lingering for this user
+      ansible.builtin.command:
+        cmd: "loginctl enable-linger {{ ansible_facts.env.USER }}"
+        creates: "/var/lib/systemd/linger/{{ ansible_facts.env.USER }}"
+      become: true
+
+    - name: Remove the unit's old name, rbw-agent.service
+      ansible.builtin.file:
+        path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
+        state: absent
+      loop:
+        - default.target.wants/rbw-agent.service
+        - rbw-agent.service
+      register: _rbw_old_unit
+
+    # Also ends the original rbw's agent, which runs in this unit.
+    - name: Stop the unit's old name
+      ansible.builtin.command: systemctl --user stop rbw-agent.service
+      when: _rbw_old_unit is changed
+      failed_when: false
+
+    - name: Enable and start the rbw agent
+      ansible.builtin.systemd_service:
+        name: rbw-unlock.service
+        scope: user
+        enabled: true
+        state: "{{ 'restarted' if _rbw_links is changed else 'started' }}"
+        daemon_reload: true
+
+# Unlocked with Touch ID, after the master password once per agent start.
+- name: Run rbw as the SSH agent (macOS)
+  when: ansible_facts.os_family == 'Darwin'
+  vars:
+    _rbw_pinentry: /opt/homebrew/bin/pinentry-mac
+  block:
+    - name: Install pinentry-mac
+      community.general.homebrew:
+        name: pinentry-mac
+        state: present
+        path: /opt/homebrew/bin
+
+    - name: Point rbw at pinentry-mac
+      ansible.builtin.command:
+        argv: [/usr/local/bin/rbw, config, set, pinentry, "{{ _rbw_pinentry }}"]
+      when: _rbw_config.pinentry | default('') != _rbw_pinentry
+
+    - name: Let Touch ID unlock rbw
+      ansible.builtin.command: /usr/local/bin/rbw config set touch_id_unlock true
+      when: not (_rbw_config.touch_id_unlock | default(false))
+
+    - name: Stop the previous version's agent
+      ansible.builtin.command: /usr/local/bin/rbw stop-agent
+      when: _rbw_links is changed
+      failed_when: false
+
+    # Needs an email in the config, so it waits for the first login. PATH decides
+    # the agent path launchd keeps: the /usr/local/bin link survives upgrades.
+    - name: Install rbw's launchd service
+      ansible.builtin.command:
+        cmd: /usr/local/bin/rbw ssh-agent install
+        creates: "{{ ansible_facts.env.HOME }}/Library/LaunchAgents/io.github.timothefcn.rbw-ng.rbw-agent.plist"
+      environment:
+        PATH: /usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin
+      when: _rbw_config.email | default('', true) | length > 0

@@ -14,4 +14,7 @@ macos_press_and_hold_disabled:
 # them). launchctl/plists don't expand $HOME, so values must be absolute paths.
 macos_session_env_label: com.dermoumi.session-env
 macos_session_env:
-  SSH_AUTH_SOCK: "{{ ansible_facts.env.HOME }}/.bitwarden-ssh-agent.sock"
+  # The Bitwarden app's agent, until rbw's launchd service is installed.
+  SSH_AUTH_SOCK: >-
+    {{ ansible_facts.env.HOME }}/{{ 'Library/Application Support/rbw/ssh-agent-socket'
+       if _rbw_service.stat.exists else '.bitwarden-ssh-agent.sock' }}
